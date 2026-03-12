@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Job Tracker{% endblock %}
+
+{% block content %}
+<h2 class="text-2xl font-bold text-gray-800 mb-6">Dashboard</h2>
+
+<!-- Summary cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+    <div class="bg-white rounded-xl shadow-sm border p-5">
+        <p class="text-sm text-gray-500 mb-1">Total Applications</p>
+        <p class="text-3xl font-bold text-gray-800">{{ total_apps }}</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border p-5">
+        <p class="text-sm text-gray-500 mb-1">Active Pipeline</p>
+        <p class="text-3xl font-bold text-blue-600">{{ active_pipeline }}</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border p-5">
+        <p class="text-sm text-gray-500 mb-1">Total Contacts</p>
+        <p class="text-3xl font-bold text-gray-800">{{ total_contacts }}</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border p-5">
+        <p class="text-sm text-gray-500 mb-1">Pending Follow-ups</p>
+        <p class="text-3xl font-bold {% if pending_followups > 0 %}text-amber-500{% else %}text-green-600{% endif %}">{{ pending_followups }}</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <!-- Pipeline funnel -->
+    <div class="bg-white rounded-xl shadow-sm border p-5">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">Pipeline Funnel</h3>
+        <table class="w-full text-sm">
+            <tbody>
+            {% for item in pipeline %}
+                <tr class="border-b last:border-0">
+                    <td class="py-2 text-gray-600">{{ item.status }}</td>
+                    <td class="py-2 text-right font-semibold">{{ item.count }}</td>
+                    <td class="py-2 pl-3 w-1/2">
+                        <div class="bg-gray-100 rounded-full h-2 overflow-hidden">
+                            {% if total_apps > 0 %}
+                            <div class="h-full rounded-full
+                                {% if item.status == 'Applied' %}bg-blue-400
+                                {% elif item.status == 'Screening' %}bg-yellow-400
+                                {% elif item.status == 'HM Interview' %}bg-orange-400
+                                {% elif item.status == 'Technical' %}bg-purple-400
+                                {% elif item.status == 'Final Round' %}bg-indigo-400
+                                {% elif item.status == 'Offer' %}bg-green-400
+                                {% elif item.status == 'Rejected' %}bg-red-400
+                                {% else %}bg-gray-400{% endif %}"
+                                style="width:{{ (item.count / total_apps * 100)|round(1) }}%"></div>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Track breakdown & Response rate -->
+    <div class="space-y-6">
+        <div class="bg-white rounded-xl shadow-sm border p-5">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">Track Breakdown</h3>
+            <div class="space-y-3">
+            {% for item in tracks %}
+                <div class="flex items-center justify-between">
+                    <span class="text-sm text-gray-600">{{ item.track }}</span>
+                    <span class="text-sm font-semibold bg-slate-100 px-3 py-1 rounded-full">{{ item.count }}</span>
+                </div>
+            {% endfor %}
+            </div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border p-5">
+            <h3 class="text-lg font-semibold text-gray-800 mb-2">Response Rate</h3>
+            <p class="text-4xl font-bold text-blue-600">{{ response_rate }}%</p>
+            <p class="text-xs text-gray-400 mt-1">Screening or beyond / Total applied</p>
+        </div>
+    </div>
+</div>
+
+<!-- Follow-ups due -->
+{% if due_apps or due_contacts %}
+<div class="bg-white rounded-xl shadow-sm border p-5">
+    <h3 class="text-lg font-semibold text-gray-800 mb-4">Follow-ups Due</h3>
+    <div class="space-y-2">
+        {% for a in due_apps %}
+        <a href="/applications/{{ a.id }}" class="flex items-center justify-between p-3 rounded-lg border hover:bg-gray-50 transition
+            {% if a.follow_up_date < today %}border-red-200 bg-red-50{% else %}border-amber-200 bg-amber-50{% endif %}">
+            <div>
+                <span class="font-medium text-gray-800">{{ a.company }}</span>
+                <span class="text-gray-500 text-sm ml-2">{{ a.role_title }}</span>
+                <span class="ml-2 text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">Application</span>
+            </div>
+            <div class="text-sm {% if a.follow_up_date < today %}text-red-600 font-semibold{% else %}text-amber-600{% endif %}">
+                {{ a.follow_up_date }}
+            </div>
+        </a>
+        {% endfor %}
+        {% for c in due_contacts %}
+        <div class="flex items-center justify-between p-3 rounded-lg border hover:bg-gray-50 transition
+            {% if c.follow_up_date < today %}border-red-200 bg-red-50{% else %}border-amber-200 bg-amber-50{% endif %}">
+            <div>
+                <span class="font-medium text-gray-800">{{ c.name }}</span>
+                <span class="text-gray-500 text-sm ml-2">{{ c.company }}</span>
+                <span class="ml-2 text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">Contact</span>
+            </div>
+            <div class="text-sm {% if c.follow_up_date < today %}text-red-600 font-semibold{% else %}text-amber-600{% endif %}">
+                {{ c.follow_up_date }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}

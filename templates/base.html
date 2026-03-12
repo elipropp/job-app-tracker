@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Job Tracker{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen flex">
+    <!-- Sidebar -->
+    <aside class="w-60 bg-slate-800 text-white min-h-screen fixed left-0 top-0 flex flex-col">
+        <div class="p-5 border-b border-slate-700">
+            <h1 class="text-lg font-bold tracking-tight">Job Tracker</h1>
+        </div>
+        <nav class="flex-1 p-4 space-y-1">
+            <a href="/" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm {% if page == 'dashboard' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %} transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1h-2z"/></svg>
+                Dashboard
+            </a>
+            <a href="/applications" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm {% if page == 'applications' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %} transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                Applications
+            </a>
+            <a href="/contacts" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm {% if page == 'contacts' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %} transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                Contacts
+            </a>
+        </nav>
+        {% if pending_followups is defined and pending_followups > 0 %}
+        <div class="p-4 border-t border-slate-700">
+            <div class="flex items-center gap-2 text-sm text-amber-300">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>{{ pending_followups }} follow-up{{ 's' if pending_followups != 1 }} due</span>
+            </div>
+        </div>
+        {% endif %}
+    </aside>
+
+    <!-- Main content -->
+    <main class="ml-60 flex-1 p-8">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Modal backdrop -->
+    <div id="modal-backdrop" class="hidden fixed inset-0 bg-black/50 z-40" onclick="closeModal()"></div>
+
+    <!-- Modal container -->
+    <div id="modal" class="hidden fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto pointer-events-auto mx-4" onclick="event.stopPropagation()">
+            <div id="modal-content"></div>
+        </div>
+    </div>
+
+    <script>
+    function openModal(html) {
+        document.getElementById('modal-content').innerHTML = html;
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+        document.getElementById('modal').classList.remove('hidden');
+    }
+    function closeModal() {
+        document.getElementById('modal-backdrop').classList.add('hidden');
+        document.getElementById('modal').classList.add('hidden');
+        document.getElementById('modal-content').innerHTML = '';
+    }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

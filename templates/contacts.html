@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Contacts — Job Tracker{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <h2 class="text-2xl font-bold text-gray-800">Contacts</h2>
+    <button onclick="openAddContact()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        + Add Contact
+    </button>
+</div>
+
+<!-- Filters -->
+<div class="bg-white rounded-xl shadow-sm border p-4 mb-6 flex flex-wrap gap-3 items-center">
+    <input type="text" id="search" placeholder="Search name or company..." oninput="filterContacts()"
+        class="border rounded-lg px-3 py-1.5 text-sm w-64 focus:ring-2 focus:ring-blue-300 focus:outline-none">
+    <select id="filter-outcome" onchange="filterContacts()" class="border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+        <option value="">All Outcomes</option>
+        {% for o in outcomes %}<option value="{{ o }}">{{ o }}</option>{% endfor %}
+    </select>
+    <select id="filter-goal" onchange="filterContacts()" class="border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+        <option value="">All Goals</option>
+        {% for g in goals %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+    </select>
+</div>
+
+<!-- Table -->
+<div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+    <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b">
+            <tr>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Name</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Company</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Relationship</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Goal</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Outcome</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Reached Out</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Follow-up</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Linked App</th>
+                <th class="text-right px-4 py-3 font-medium text-gray-600">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="contacts-table">
+        {% for c in contacts %}
+            <tr class="border-b hover:bg-gray-50 contact-row"
+                data-name="{{ c.name|lower }}" data-company="{{ c.company|lower }}"
+                data-outcome="{{ c.outcome }}" data-goal="{{ c.goal }}">
+                <td class="px-4 py-3 font-medium text-gray-800">{{ c.name }}</td>
+                <td class="px-4 py-3 text-gray-700">{{ c.company }}</td>
+                <td class="px-4 py-3 text-gray-500">{{ c.relationship }}</td>
+                <td class="px-4 py-3">
+                    {% for g in c.goal.split(',') %}
+                    <span class="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 mr-1 mb-0.5">{{ g.strip() }}</span>
+                    {% endfor %}
+                </td>
+                <td class="px-4 py-3">
+                    <span class="px-2 py-0.5 rounded-full text-xs font-medium
+                        {% if c.outcome == 'Pending' %}bg-yellow-100 text-yellow-700
+                        {% elif c.outcome == 'Referred' %}bg-green-100 text-green-700
+                        {% elif c.outcome == 'Advice Given' %}bg-blue-100 text-blue-700
+                        {% elif c.outcome == 'No Response' %}bg-gray-100 text-gray-600
+                        {% else %}bg-red-100 text-red-700{% endif %}">
+                        {{ c.outcome }}
+                    </span>
+                </td>
+                <td class="px-4 py-3 text-gray-500">{{ c.date_reached_out }}</td>
+                <td class="px-4 py-3 text-gray-500
+                    {% if c.follow_up_date <= today and c.outcome == 'Pending' %}text-red-600 font-semibold{% endif %}">
+                    {{ c.follow_up_date }}
+                </td>
+                <td class="px-4 py-3 text-gray-500">
+                    {% if c.linked_application_id %}
+                    <a href="/applications/{{ c.linked_application_id }}" class="text-blue-600 hover:underline text-xs">
+                        {{ c.app_company }} — {{ c.app_role }}
+                    </a>
+                    {% else %}—{% endif %}
+                </td>
+                <td class="px-4 py-3 text-right space-x-2">
+                    <button onclick="openEditContact({{ c.id }})" class="text-blue-600 hover:text-blue-800 text-xs font-medium">Edit</button>
+                    <button onclick="deleteContact({{ c.id }})" class="text-red-500 hover:text-red-700 text-xs font-medium">Delete</button>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if not contacts %}
+    <div class="p-8 text-center text-gray-400">No contacts yet. Click "Add Contact" to get started.</div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const TODAY = '{{ today }}';
+const RELATIONSHIPS = {{ relationships|tojson }};
+const GOALS = {{ goals|tojson }};
+const OUTCOMES = {{ outcomes|tojson }};
+const ALL_APPS = {{ all_apps|tojson }};
+
+function filterContacts() {
+    const q = document.getElementById('search').value.toLowerCase();
+    const oc = document.getElementById('filter-outcome').value;
+    const gl = document.getElementById('filter-goal').value;
+    document.querySelectorAll('.contact-row').forEach(row => {
+        const matchText = !q || row.dataset.name.includes(q) || row.dataset.company.includes(q);
+        const matchOutcome = !oc || row.dataset.outcome === oc;
+        const matchGoal = !gl || row.dataset.goal.split(',').includes(gl);
+        row.style.display = matchText && matchOutcome && matchGoal ? '' : 'none';
+    });
+}
+
+function contactFormHTML(title, data = {}) {
+    const isEdit = !!data.id;
+    return `
+    <div class="p-6">
+        <h3 class="text-lg font-semibold mb-4">${title}</h3>
+        <form id="contact-form" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Name *</label>
+                    <input name="name" required value="${data.name||''}" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Company *</label>
+                    <input name="company" required value="${data.company||''}" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Their Role</label>
+                    <input name="role" value="${data.role||''}" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Relationship *</label>
+                    <select name="relationship" required class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                        ${RELATIONSHIPS.map(r => '<option '+(data.relationship===r?'selected':'')+'>'+r+'</option>').join('')}
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Date Reached Out</label>
+                    <input type="date" name="date_reached_out" value="${data.date_reached_out||TODAY}" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Goal(s) *</label>
+                    <div class="flex flex-wrap gap-x-4 gap-y-1 border rounded-lg px-3 py-2">
+                        ${GOALS.map(g => {
+                            const goals = (data.goal || '').split(',').map(s => s.trim());
+                            const checked = goals.includes(g) ? 'checked' : '';
+                            return '<label class="inline-flex items-center gap-1.5 text-sm text-gray-700"><input type="checkbox" name="goal" value="'+g+'" '+checked+' class="rounded border-gray-300 text-blue-600 focus:ring-blue-300"> '+g+'</label>';
+                        }).join('')}
+                    </div>
+                </div>
+            </div>
+            ${isEdit ? `
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Outcome</label>
+                <select name="outcome" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                    ${OUTCOMES.map(o => '<option '+(data.outcome===o?'selected':'')+'>'+o+'</option>').join('')}
+                </select>
+            </div>` : ''}
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Linked Application</label>
+                <select name="linked_application_id" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                    <option value="">None</option>
+                    ${ALL_APPS.map(a => '<option value="'+a.id+'" '+(data.linked_application_id==a.id?'selected':'')+'>'+a.company+' — '+a.role_title+'</option>').join('')}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <textarea name="notes" rows="3" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">${data.notes||''}</textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Cancel</button>
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+                    ${isEdit ? 'Update' : 'Add'} Contact
+                </button>
+            </div>
+        </form>
+    </div>`;
+}
+
+function collectFormData(form) {
+    const fd = new FormData(form);
+    const body = {};
+    for (const [key, val] of fd.entries()) {
+        if (key === 'goal') {
+            if (!body.goal) body.goal = [];
+            body.goal.push(val);
+        } else {
+            body[key] = val;
+        }
+    }
+    return body;
+}
+
+function openAddContact() {
+    openModal(contactFormHTML('Add Contact'));
+    document.getElementById('contact-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const body = collectFormData(e.target);
+        if (!body.goal || body.goal.length === 0) { alert('Please select at least one goal.'); return; }
+        await fetch('/api/contacts', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        location.reload();
+    };
+}
+
+async function openEditContact(id) {
+    const res = await fetch(`/api/contacts/${id}`);
+    const data = await res.json();
+    openModal(contactFormHTML('Edit Contact', data));
+    document.getElementById('contact-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const body = collectFormData(e.target);
+        if (!body.goal || body.goal.length === 0) { alert('Please select at least one goal.'); return; }
+        await fetch(`/api/contacts/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        location.reload();
+    };
+}
+
+async function deleteContact(id) {
+    if (!confirm('Delete this contact?')) return;
+    await fetch(`/api/contacts/${id}`, { method: 'DELETE' });
+    location.reload();
+}
+</script>
+{% endblock %}

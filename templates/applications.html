@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Applications — Job Tracker{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <h2 class="text-2xl font-bold text-gray-800">Applications</h2>
+    <button onclick="openAddApp()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+        + Add Application
+    </button>
+</div>
+
+<!-- Filters -->
+<div class="bg-white rounded-xl shadow-sm border p-4 mb-6 flex flex-wrap gap-3 items-center">
+    <input type="text" id="search" placeholder="Search company or role..." oninput="filterApps()"
+        class="border rounded-lg px-3 py-1.5 text-sm w-64 focus:ring-2 focus:ring-blue-300 focus:outline-none">
+    <select id="filter-status" onchange="filterApps()" class="border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+        <option value="">All Statuses</option>
+        {% for s in statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+    </select>
+    <select id="filter-track" onchange="filterApps()" class="border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+        <option value="">All Tracks</option>
+        {% for t in tracks %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+    </select>
+</div>
+
+<!-- Table -->
+<div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+    <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b">
+            <tr>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Company</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Role</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Track</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Status</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Applied</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Follow-up</th>
+                <th class="text-left px-4 py-3 font-medium text-gray-600">Source</th>
+                <th class="text-right px-4 py-3 font-medium text-gray-600">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="apps-table">
+        {% for app in applications %}
+            <tr class="border-b hover:bg-gray-50 app-row"
+                data-company="{{ app.company|lower }}" data-role="{{ app.role_title|lower }}"
+                data-status="{{ app.status }}" data-track="{{ app.track }}">
+                <td class="px-4 py-3">
+                    <a href="/applications/{{ app.id }}" class="text-blue-600 hover:underline font-medium">{{ app.company }}</a>
+                </td>
+                <td class="px-4 py-3 text-gray-700">{{ app.role_title }}</td>
+                <td class="px-4 py-3 text-gray-500">{{ app.track }}</td>
+                <td class="px-4 py-3">
+                    <span class="px-2 py-0.5 rounded-full text-xs font-medium
+                        {% if app.status == 'Applied' %}bg-blue-100 text-blue-700
+                        {% elif app.status == 'Screening' %}bg-yellow-100 text-yellow-700
+                        {% elif app.status == 'HM Interview' %}bg-orange-100 text-orange-700
+                        {% elif app.status == 'Technical' %}bg-purple-100 text-purple-700
+                        {% elif app.status == 'Final Round' %}bg-indigo-100 text-indigo-700
+                        {% elif app.status == 'Offer' %}bg-green-100 text-green-700
+                        {% elif app.status == 'Rejected' %}bg-red-100 text-red-700
+                        {% else %}bg-gray-100 text-gray-600{% endif %}">
+                        {{ app.status }}
+                    </span>
+                </td>
+                <td class="px-4 py-3 text-gray-500">{{ app.date_applied }}</td>
+                <td class="px-4 py-3 text-gray-500
+                    {% if app.follow_up_date <= today and app.status not in ['Rejected','Ghosted','Offer'] %}text-red-600 font-semibold{% endif %}">
+                    {{ app.follow_up_date }}
+                </td>
+                <td class="px-4 py-3 text-gray-500">{{ app.source }}</td>
+                <td class="px-4 py-3 text-right space-x-2">
+                    <button onclick="openEditApp({{ app.id }})" class="text-blue-600 hover:text-blue-800 text-xs font-medium">Edit</button>
+                    <button onclick="deleteApp({{ app.id }})" class="text-red-500 hover:text-red-700 text-xs font-medium">Delete</button>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if not applications %}
+    <div class="p-8 text-center text-gray-400">No applications yet. Click "Add Application" to get started.</div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const TODAY = '{{ today }}';
+const STATUSES = {{ statuses|tojson }};
+const TRACKS = {{ tracks|tojson }};
+const SOURCES = {{ sources|tojson }};
+const RESUME_VERSIONS = {{ resume_versions|tojson }};
+
+function filterApps() {
+    const q = document.getElementById('search').value.toLowerCase();
+    const st = document.getElementById('filter-status').value;
+    const tr = document.getElementById('filter-track').value;
+    document.querySelectorAll('.app-row').forEach(row => {
+        const matchText = !q || row.dataset.company.includes(q) || row.dataset.role.includes(q);
+        const matchStatus = !st || row.dataset.status === st;
+        const matchTrack = !tr || row.dataset.track === tr;
+        row.style.display = matchText && matchStatus && matchTrack ? '' : 'none';
+    });
+}
+
+function formHTML(title, data = {}) {
+    const isEdit = !!data.id;
+    return `
+    <div class="p-6">
+        <h3 class="text-lg font-semibold mb-4">${title}</h3>
+        <form id="app-form" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Company *</label>
+                    <input name="company" required value="${data.company||''}" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Role Title *</label>
+                    <input name="role_title" required value="${data.role_title||''}" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Track *</label>
+                    <select name="track" required class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                        ${TRACKS.map(t => `<option ${data.track===t?'selected':''}>${t}</option>`).join('')}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Source *</label>
+                    <select name="source" required class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                        ${SOURCES.map(s => `<option ${data.source===s?'selected':''}>${s}</option>`).join('')}
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Date Applied</label>
+                    <input type="date" name="date_applied" value="${data.date_applied||TODAY}" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Resume Version *</label>
+                    <select name="resume_version" required class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                        ${RESUME_VERSIONS.map(r => `<option ${data.resume_version===r?'selected':''}>${r}</option>`).join('')}
+                    </select>
+                </div>
+            </div>
+            ${isEdit ? `
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Status</label>
+                <select name="status" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+                    ${STATUSES.map(s => `<option ${data.status===s?'selected':''}>${s}</option>`).join('')}
+                </select>
+            </div>` : ''}
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Referred By</label>
+                <input name="referred_by" value="${data.referred_by||''}" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Job URL</label>
+                <input type="url" name="job_url" value="${data.job_url||''}" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <textarea name="notes" rows="3" class="w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-300 focus:outline-none">${data.notes||''}</textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Cancel</button>
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+                    ${isEdit ? 'Update' : 'Add'} Application
+                </button>
+            </div>
+        </form>
+    </div>`;
+}
+
+function openAddApp() {
+    openModal(formHTML('Add Application'));
+    document.getElementById('app-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const body = Object.fromEntries(fd);
+        await fetch('/api/applications', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        location.reload();
+    };
+}
+
+async function openEditApp(id) {
+    const res = await fetch(`/api/applications/${id}`);
+    const data = await res.json();
+    openModal(formHTML('Edit Application', data));
+    document.getElementById('app-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const body = Object.fromEntries(fd);
+        await fetch(`/api/applications/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        location.reload();
+    };
+}
+
+async function deleteApp(id) {
+    if (!confirm('Delete this application?')) return;
+    await fetch(`/api/applications/${id}`, { method: 'DELETE' });
+    location.reload();
+}
+</script>
+{% endblock %}
